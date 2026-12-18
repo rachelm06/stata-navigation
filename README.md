@@ -1,5 +1,7 @@
 # StataNav: Single-Image Indoor Navigation for MIT Stata Center
 
+**[Try the live demo](https://rachelwu423--stata-navigation-web.us-east.modal.run/)**
+
 Vision-based indoor navigation system that localizes a user from a single smartphone photo and provides turn-by-turn directions — no GPS, Bluetooth, or dedicated hardware required.
 
 **82.2% node accuracy · 90.0% orientation accuracy · 34 nodes · 2 floors**
