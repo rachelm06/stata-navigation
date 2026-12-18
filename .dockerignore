@@ -1,0 +1,10 @@
+*
+!package*.json
+!index.html
+!vite.config.js
+!destinations.json
+!src/
+!public/
+!server.py
+!model.py
+!routing.py

@@ -1,11 +1,6 @@
 import { useState, useRef } from "react";
 
-// ============================================================
-// UPDATE THIS to your Flask API URL
-// Colab + ngrok: "https://xxxx.ngrok-free.app"
-// Local:         "http://localhost:5000"
-// ============================================================
-const API_URL = "https://5a67-34-16-151-2.ngrok-free.app";
+import locations from "../destinations.json";
 
 const ARROW_MAP = {
   "continue forward": "↑",
@@ -18,46 +13,9 @@ const ARROW_MAP = {
   "turn slightly left": "↖",
 };
 
-const DESTINATIONS = [
-  { id: "B", name: "H Elevators" },
-  { id: "W", name: "Gates Elevators" },
-  { id: "E", name: "Classroom 123" },
-  { id: "I", name: "Classroom 124" },
-  { id: "J", name: "Classroom 141" },
-  { id: "L", name: "Classroom 144" },
-  { id: "O", name: "Classroom 155" },
-  { id: "N", name: "Forbes Family Cafe" },
-  { id: "Q", name: "Dean's Beans" },
-  { id: "P", name: "Ground Floor Restrooms" },
-  { id: "M", name: "Stairs down" },
-  { id: "C", name: "Exit to 34" },
-  { id: "A", name: "Exit to Schwartzmann" },
-  { id: "R", name: "Exit to Hockfield" },
-  { id: "Y", name: "Exit to Vassar and Main" },
-  { id: "H", name: "Exit to Alumni Wang" },
-  { id: "AA", name: "Classroom 044" },
-  { id: "BB", name: "Classroom 082" },
-  { id: "CC", name: "Classroom 081" },
-  { id: "FF", name: "Basement Men's Restroom" },
-  { id: "GG", name: "Basement Women's Restroom" },
-  { id: "HH", name: "Parking Lot Elevators" },
-].sort((a, b) => a.name.localeCompare(b.name));
-
-// Demo data for preview when API is not connected
-const DEMO = {
-  prediction: { confidence: 0.92 },
-  directions: {
-    arrived: false,
-    destination: "Forbes Family Cafe",
-    total_steps: 4,
-    steps: [
-      { step: 1, instruction: "Turn right and continue until you reach Classroom 32-141.", turn: "turn right", floor_change: null },
-      { step: 2, instruction: "Bear left and continue until you reach Classroom 32-144.", turn: "bear left", floor_change: null },
-      { step: 3, instruction: "Continue forward until you reach the staircase.", turn: "continue forward", floor_change: null },
-      { step: 4, instruction: "Bear left and continue until you reach Forbes Family Cafe.", turn: "bear left", floor_change: null },
-    ],
-  },
-};
+const DESTINATIONS = Object.entries(locations)
+  .map(([id, name]) => ({ id, name }))
+  .sort((a, b) => a.name.localeCompare(b.name));
 
 export default function StataNav() {
   const [view, setView] = useState("input");
@@ -67,7 +25,6 @@ export default function StataNav() {
   const [result, setResult] = useState(null);
   const [step, setStep] = useState(0);
   const [error, setError] = useState(null);
-  const [isDemo, setIsDemo] = useState(false);
   const fileRef = useRef(null);
 
   const onPhoto = (e) => {
@@ -92,14 +49,21 @@ export default function StataNav() {
       const fd = new FormData();
       fd.append("photo", photo);
       fd.append("destination", dest);
-      const r = await fetch(`${API_URL}/api/navigate`, { method: "POST", body: fd });
-      const d = await r.json();
-      if (d.error) throw new Error(d.error);
-      setResult(d);
-      setIsDemo(false);
+      const r = await fetch("/api/navigate", {
+        method: "POST", body: fd, signal: AbortSignal.timeout(90000),
+      });
+      const data = await r.json();
+      if (!r.ok || data.error) {
+        setError(data.error || "Navigation unavailable. Try again later.");
+        setView("input");
+        return;
+      }
+      if (data.directions?.destination !== locations[dest]) throw new Error();
+      setResult(data);
     } catch {
-      setResult(DEMO);
-      setIsDemo(true);
+      setError("Could not get directions. Please try again later.");
+      setView("input");
+      return;
     }
     setStep(0);
     setView("result");
@@ -157,6 +121,7 @@ export default function StataNav() {
               </div>
           }
 
+          <p style={{ fontSize: 13, color: "#bbb" }}>Your photo is sent to the server for location estimation. Check directions against building signs.</p>
           <button onClick={go} disabled={!photo || !dest} style={{ width: "100%", padding: 16, background: (!photo || !dest) ? "rgba(255,255,255,0.06)" : "linear-gradient(135deg,#e63946,#f4845f)", border: "none", borderRadius: 14, color: (!photo || !dest) ? "#444" : "#fff", fontSize: 16, fontWeight: 600, cursor: (!photo || !dest) ? "not-allowed" : "pointer", transition: "all 0.25s" }}>
             Get Directions
           </button>
@@ -174,7 +139,6 @@ export default function StataNav() {
 
         {/* ---- DIRECTIONS ---- */}
         {view === "result" && dirs && <>
-          {isDemo && <div style={{ padding: "10px 14px", marginBottom: 16, background: "rgba(255,193,7,0.08)", border: "1px solid rgba(255,193,7,0.2)", borderRadius: 10, fontSize: 12, color: "#ffc107", textAlign: "center" }}>Preview mode — connect the API for live navigation</div>}
 
           {/* Destination */}
           <div style={{ background: "rgba(255,255,255,0.035)", borderRadius: 16, padding: "18px 20px", border: "1px solid rgba(255,255,255,0.07)", marginBottom: 16 }}>
@@ -186,7 +150,7 @@ export default function StataNav() {
           {/* Low confidence */}
           {conf != null && conf < 0.5 && <div style={{ padding: "11px 14px", marginBottom: 14, background: "rgba(255,193,7,0.08)", border: "1px solid rgba(255,193,7,0.2)", borderRadius: 10, fontSize: 13, color: "#ffc107" }}>📍 Location confidence is low. Try a clearer photo.</div>}
 
-          {/* Big instruction */}
+          {dirs.arrived && <p>{dirs.instruction}</p>}
           {cur && <div style={{ background: "linear-gradient(135deg,rgba(230,57,70,0.12),rgba(244,132,95,0.07))", border: "1px solid rgba(230,57,70,0.25)", borderRadius: 16, padding: "28px 20px", marginBottom: 14, textAlign: "center" }}>
             <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 6 }}>{ARROW_MAP[cur.turn] || "📍"}</div>
             <div style={{ fontSize: 17, fontWeight: 600, color: "#fff", lineHeight: 1.5 }}>{cur.instruction}</div>

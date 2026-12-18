@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+*.pt
+__pycache__/
+
+.venv/
+/Stata-Demo.html
